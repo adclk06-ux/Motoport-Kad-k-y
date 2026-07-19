@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Spacing system — 8 px tabanlı */
+    --space-1: 0.5rem;   /* 8 px */
+    --space-2: 1rem;     /* 16 px */
+    --space-3: 1.5rem;   /* 24 px */
+    --space-4: 2rem;     /* 32 px */
+    --space-5: 3rem;     /* 48 px */
+    --space-6: 4rem;     /* 64 px */
+    --space-7: 6rem;     /* 96 px */
+
+    --section-space: clamp(3rem, 7vw, 7.5rem);
+    --container-padding: clamp(1rem, 4vw, 2rem);
+    --heading-gap: clamp(0.75rem, 2vw, 1.5rem);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-carbon-950 text-bone antialiased;
+    font-feature-settings: "kern" 1, "liga" 1;
+    line-height: 1.65;
+  }
+
+  p {
+    line-height: 1.65;
+  }
+
+  h1, h2, h3, h4 {
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    @apply bg-accent/30 text-bone;
+  }
+}
+
+@layer components {
+  .container {
+    width: min(100% - (var(--container-padding) * 2), 1280px);
+    margin-inline: auto;
+  }
+}
