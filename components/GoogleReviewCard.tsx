@@ -16,6 +16,9 @@ export default function GoogleReviewCard({ review }: { review: GoogleReview }) {
     <article className="flex h-full flex-col rounded-xl border border-carbon-700/70 bg-carbon-850 p-6">
       <div className="flex items-center gap-3">
         {review.profilePhotoUrl ? (
+          // Google yorum profil fotoğrafları dinamik harici URL'lerdir;
+          // Next.js Image optimizasyonu için alan adı ön izni gerekmez.
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={review.profilePhotoUrl}
             alt={`${review.authorName} profil fotoğrafı`}

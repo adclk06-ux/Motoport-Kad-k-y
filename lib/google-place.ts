@@ -16,6 +16,27 @@ const GOOGLE_FIELDS = [
 
 const DAY_ORDER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
 
+interface GoogleTimeObject {
+  day?: number;
+  time?: string;
+  hour?: number;
+  minute?: number;
+}
+
+interface GooglePeriod {
+  open?: GoogleTimeObject;
+  close?: GoogleTimeObject;
+}
+
+interface RawGoogleReview {
+  author_name?: unknown;
+  profile_photo_url?: unknown;
+  rating?: unknown;
+  relative_time_description?: unknown;
+  text?: unknown;
+  time?: unknown;
+}
+
 function getIstanbulParts() {
   const formatter = new Intl.DateTimeFormat("tr-TR", {
     timeZone: "Europe/Istanbul",
@@ -41,7 +62,7 @@ function getIstanbulParts() {
   };
 }
 
-function parseOpenTime(open: any): { minutes: number; hours: number } | null {
+function parseOpenTime(open: GoogleTimeObject | undefined | null): { minutes: number; hours: number } | null {
   if (!open) return null;
   if (typeof open.time === "string" && open.time.length >= 4) {
     const hours = parseInt(open.time.slice(0, 2), 10);
@@ -60,7 +81,8 @@ function formatTime(hours: number, minutes: number) {
   return `${h}.${m}`;
 }
 
-function nextOpenMessage(periods: any[]): string | null {
+function nextOpenMessage(periods: GooglePeriod[] | undefined): string | null {
+  if (!Array.isArray(periods) || periods.length === 0) return null;
   const now = getIstanbulParts();
   const currentMinutes = now.hour * 60 + now.minute + now.second / 60;
   const currentDay = now.dayIndex;
@@ -95,19 +117,22 @@ function nextOpenMessage(periods: any[]): string | null {
   return `${dayName} ${timeStr}'da açılıyor`;
 }
 
-function normalizeReviews(raw: any[] | undefined): GoogleReview[] {
+function normalizeReviews(raw: RawGoogleReview[] | undefined): GoogleReview[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((r) => r && r.text)
-    .map((r, index) => ({
-      id: `${r.author_name || "guest"}-${index}`,
-      authorName: r.author_name || "Müşteri",
-      profilePhotoUrl: r.profile_photo_url || null,
-      rating: typeof r.rating === "number" ? r.rating : 0,
-      relativeTime: r.relative_time_description || "",
-      text: r.text || "",
-      timestamp: typeof r.time === "number" ? r.time : undefined,
-    }));
+    .filter((r) => typeof r.text === "string" && r.text.length > 0)
+    .map((r, index) => {
+      const text = typeof r.text === "string" ? r.text : "";
+      return {
+        id: `${typeof r.author_name === "string" ? r.author_name : "guest"}-${index}`,
+        authorName: typeof r.author_name === "string" ? r.author_name : "Müşteri",
+        profilePhotoUrl: typeof r.profile_photo_url === "string" ? r.profile_photo_url : null,
+        rating: typeof r.rating === "number" ? r.rating : 0,
+        relativeTime: typeof r.relative_time_description === "string" ? r.relative_time_description : "",
+        text,
+        timestamp: typeof r.time === "number" ? r.time : undefined,
+      };
+    });
 }
 
 async function fetchGooglePlace(): Promise<GooglePlaceData | null> {
@@ -130,18 +155,36 @@ async function fetchGooglePlace(): Promise<GooglePlaceData | null> {
   }
 
   const json = await res.json();
-  const result = json?.result;
-  if (!result) {
+  const apiResult =
+    typeof json === "object" && json !== null && "result" in json
+      ? (json as { result: Record<string, unknown> }).result
+      : null;
+  if (!apiResult) {
     throw new Error("Google Places API result not found");
   }
 
-  const hours = result.current_opening_hours || result.opening_hours;
+  const result = apiResult;
+  const hoursRaw = result.current_opening_hours ?? result.opening_hours;
+  const hours =
+    typeof hoursRaw === "object" && hoursRaw !== null
+      ? (hoursRaw as Record<string, unknown>)
+      : null;
   const { dayName } = getIstanbulParts();
 
-  const isOpen = typeof hours?.open_now === "boolean" ? hours.open_now : null;
-  const nextOpen = !isOpen && Array.isArray(hours?.periods) ? nextOpenMessage(hours.periods) : null;
+  const isOpen =
+    hours && typeof hours.open_now === "boolean" ? hours.open_now : null;
+  const periods =
+    hours && Array.isArray(hours.periods) ? (hours.periods as GooglePeriod[]) : undefined;
+  const nextOpen = !isOpen ? nextOpenMessage(periods) : null;
 
-  const weekdayHours = Array.isArray(hours?.weekday_text) ? hours.weekday_text : [];
+  const weekdayHours =
+    hours && Array.isArray(hours.weekday_text)
+      ? (hours.weekday_text as string[])
+      : [];
+
+  const rawReviews = Array.isArray(result.reviews)
+    ? (result.reviews as RawGoogleReview[])
+    : undefined;
 
   return {
     rating: typeof result.rating === "number" ? result.rating : null,
@@ -151,7 +194,7 @@ async function fetchGooglePlace(): Promise<GooglePlaceData | null> {
     todayName: dayName,
     weekdayHours,
     mapsUrl: typeof result.url === "string" ? result.url : null,
-    reviews: normalizeReviews(result.reviews),
+    reviews: normalizeReviews(rawReviews),
   };
 }
 
